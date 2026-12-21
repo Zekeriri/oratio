@@ -1,7 +1,7 @@
 // 一个页面，一句话，一个按钮。
 // 点击「祈祷」打开对话框，写下祷告（也可以用输入法自带的语音输入）后发送；
 // 话语化作微光飞向天上，随即消失——不保存、不上传、不留任何记录。
-// 背景音乐由 music.js 负责：每次随机挑一首无缝循环，右下角可暂停 / 换一首。
+// 背景音乐使用 music.js 里的采样级无缝循环（4.000s ↔ 124.000s，120 秒）。
 
 import { SeamlessMusic } from './music.js';
 
@@ -18,9 +18,6 @@ const dialog = document.getElementById('pray-dialog');
 const form = document.getElementById('pray-form');
 const input = document.getElementById('pray-input');
 const cancelBtn = document.getElementById('pray-cancel');
-const musicCtl = document.getElementById('music-ctl');
-const musicToggle = document.getElementById('music-toggle');
-const musicNext = document.getElementById('music-next');
 
 const reducedMotion = () =>
   Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -32,70 +29,33 @@ const reducedMotion = () =>
 const music = new SeamlessMusic();
 music.volume = 0.52;
 
-function syncMusicUI() {
-  const audible = Boolean(music.playing && music.ctx && music.ctx.state === 'running');
-  musicCtl.classList.toggle('is-playing', audible);
-  musicToggle.setAttribute('aria-label', audible ? '暂停音乐' : '播放音乐');
-}
-music.onStateChange = syncMusicUI;
-
-let starting = false;
-
-async function startMusic(fadeIn = 0.9) {
-  if (starting) return;
-  if (music.playing && (!music.ctx || music.ctx.state === 'running')) return;
-  starting = true;
+// 不设锁：加载还没结束时的第一次点击 / 触摸也能立刻 resume 音频上下文，
+// 加载完成后接着播放，不会把用户的手势吞掉。
+async function ensureMusic(fadeIn = 0.9) {
   try {
-    await music.prime();
+    const ctx = await music.prime();
     if (!music.isReady) await music.load();
     if (!music.playing) await music.start({ fadeIn });
-    if (music.ctx && music.ctx.state === 'suspended') {
-      music.ctx.resume().catch(() => { /* 等下一次手势 */ });
-    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { /* 等下一次手势 */ });
   } catch (error) {
     console.warn('[music]', error);
-  } finally {
-    starting = false;
-    syncMusicUI();
   }
 }
 
 // 页面一打开就尝试自动播放（已允许自动播放的浏览器会直接响）。
-startMusic(1.2);
+ensureMusic(1.2);
 
 // 大多数浏览器默认拦截无交互的自动播放：第一次点击、触摸、按键或滚动时立刻接上。
-const wakeMusic = (event) => {
-  // 点音乐按钮时由按钮自己处理，避免同时触发两次切换。
-  if (event?.target?.closest?.('.music-ctl')) return;
-  startMusic(0.9);
-};
+const wakeMusic = () => ensureMusic(0.9);
 window.addEventListener('pointerdown', wakeMusic, { passive: true, capture: true });
 window.addEventListener('touchstart', wakeMusic, { passive: true, capture: true });
 window.addEventListener('keydown', wakeMusic, { capture: true });
 window.addEventListener('wheel', wakeMusic, { passive: true, capture: true });
 window.addEventListener('scroll', wakeMusic, { passive: true, capture: true });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) startMusic(0.6);
+  if (!document.hidden) ensureMusic(0.6);
 });
-window.addEventListener('pageshow', () => startMusic(0.6));
-
-musicToggle.addEventListener('click', async () => {
-  if (music.playing && music.ctx && music.ctx.state === 'running') {
-    music.pause();
-    syncMusicUI();
-    return;
-  }
-  await startMusic(music.hasStarted ? 0.25 : 0.9);
-});
-
-musicNext.addEventListener('click', async () => {
-  try {
-    await music.next({ fadeIn: 0.4 });
-  } catch (error) {
-    console.warn('[music]', error);
-  }
-  syncMusicUI();
-});
+window.addEventListener('pageshow', () => ensureMusic(0.6));
 
 /* -------------------------------------------------------------------------- */
 /* 飘落的灰白方块                                                              */
