@@ -1,0 +1,7 @@
+# 本地分析脚本与原始素材，不需要发布
+.analysis/
+Σntrance_ Dynamis_L.ogg
+
+# 系统文件
+.DS_Store
+Thumbs.db

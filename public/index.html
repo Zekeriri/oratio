@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ecebe5">
+  <meta name="description" content="祷域 ORATIO//ORDO：一个无像、有声、有序的静默祈祷空间。开口说给神听，背景音乐《Σntrance: Dynamis》120 秒无缝循环。">
+  <meta property="og:title" content="祷域 ORATIO // ORDO">
+  <meta property="og:description" content="神没有具体的样子。这里只留一处空白，听你说。">
+  <meta property="og:type" content="website">
+  <title>祷域 ORATIO // ORDO — 把心里的话，说给神听</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0c0f'/%3E%3Crect x='8' y='8' width='48' height='48' fill='none' stroke='%23b7a4ea' stroke-width='2'/%3E%3Cpath d='M24 48V20h16v28M24 32h16' fill='none' stroke='%23f6f4ef' stroke-width='5'/%3E%3Crect x='42' y='42' width='8' height='8' fill='%23f0383f'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/SmileySans-Oblique.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="audio/entrance-dynamis.ogg" as="fetch" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="is-locked">
+
+  <!-- 入场：一次点击同时解锁音频与圣所 -->
+  <div class="landing" id="landing">
+    <div class="landing__inner">
+      <section class="landing__copy" aria-labelledby="landing-tagline">
+        <div class="landing__brand">
+          <span class="landing__brand-mark" aria-hidden="true">祷</span>
+          <span class="landing__brand-name">ORATIO // ORDO<small>静默频道 · SECTOR 00</small></span>
+        </div>
+        <div class="landing__title" aria-label="祷域">
+          <span aria-hidden="true">祷域</span><i aria-hidden="true"></i>
+        </div>
+        <p class="landing__latin">ORATIO // ORDO — A PRAYER SECTOR</p>
+        <h2 class="landing__tagline" id="landing-tagline">神没有具体的样子。</h2>
+        <p class="landing__desc">所以我们不造塑像，只留一处空白——<br>接住那些你平时不知道说给谁听的话。</p>
+        <ul class="landing__chips" aria-label="特色">
+          <li class="sticker sticker--lav">开口祈祷</li>
+          <li class="sticker sticker--mint">无缝循环圣咏</li>
+          <li class="sticker sticker--coral">无像 · 有声</li>
+        </ul>
+        <div class="landing__cta-row">
+          <button class="enter-btn" id="enter-btn" type="button">
+            <span id="enter-btn-text">进入圣所</span>
+            <span class="enter-btn__arrow" aria-hidden="true">→</span>
+          </button>
+          <div class="landing__meta">
+            <strong>让音乐响起 · 前奏 4 秒，此后无缝循环</strong>
+            <span>建议佩戴耳机 · 你的祷告只留在本机</span>
+          </div>
+        </div>
+        <div class="landing__bar" id="enter-bar" aria-hidden="true"><i id="enter-bar-fill"></i></div>
+        <p class="landing__status" id="landing-status" role="status" aria-live="polite">点击「进入圣所」开始 · 无需注册 · 无需登录</p>
+      </section>
+
+      <section class="landing__art" aria-hidden="true">
+        <div class="gate">
+          <div class="gate__ring gate__ring--1"></div>
+          <div class="gate__ring gate__ring--2"></div>
+          <div class="gate__ring gate__ring--3"></div>
+          <div class="gate__ring gate__ring--4"></div>
+          <div class="gate__axis gate__axis--h"></div>
+          <div class="gate__axis gate__axis--v"></div>
+          <div class="gate__block gate__block--1">听</div>
+          <div class="gate__block gate__block--2">空</div>
+          <div class="gate__block gate__block--3">祷</div>
+          <div class="gate__block gate__block--4">序</div>
+          <div class="gate__void"><span class="gate__eye"></span></div>
+          <div class="gate__tag gate__tag--noimage">此处无像<small>NO IMAGE</small></div>
+          <div class="gate__tag gate__tag--loop">循环点 04.000 ↔ 124.000<small>120.000 s · SEAMLESS</small></div>
+          <div class="gate__tag gate__tag--corner">SECTOR 00<small>静默频道</small></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 背景层：珊瑚粉地平线 + 电路网格 + 飘灰/代码雨/线框方块 -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg__gradient"></div>
+    <div class="bg__grid"></div>
+    <canvas id="bg-canvas"></canvas>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#sanctuary" aria-label="祷域 · 回到圣所顶部">
+      <span class="brand__mark" aria-hidden="true">祷</span>
+      <span class="brand__name"><b>祷域</b><small>ORATIO // ORDO</small></span>
+    </a>
+
+    <nav class="topnav" aria-label="站内导航">
+      <button class="nav-btn is-active" id="nav-sanctuary" type="button">圣所</button>
+      <button class="nav-btn" id="nav-book" type="button" aria-haspopup="dialog">祷告簿 <span class="nav-btn__count" id="book-count">0</span></button>
+      <button class="nav-btn" id="nav-signal" type="button" aria-haspopup="dialog">音律</button>
+    </nav>
+
+    <div class="music-hud" id="music-hud" role="group" aria-label="背景音乐控制">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <button class="hud-btn" id="music-toggle" type="button" aria-label="暂停音乐" aria-pressed="false">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" fill="currentColor"></rect><rect x="14" y="5" width="4" height="14" fill="currentColor"></rect></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5 19.5 12 7 19.5Z" fill="currentColor"></path></svg>
+      </button>
+      <button class="hud-text" id="hud-loop" type="button" title="查看无缝循环详情" aria-haspopup="dialog">
+        <span id="hud-track">Σntrance: Dynamis</span>
+        <span id="hud-loop-label">LOOP 120.000s · 04↔124</span>
+      </button>
+      <button class="hud-btn" id="music-mute" type="button" aria-label="静音" aria-pressed="false">
+        <svg class="icon-vol" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"></path><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"></path></svg>
+        <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"></path><path d="m16.5 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"></path></svg>
+      </button>
+      <input class="volume" id="hud-volume" type="range" min="0" max="100" step="1" value="55" aria-label="音乐音量">
+    </div>
+  </header>
+
+  <main class="stage" id="sanctuary">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__copy">
+        <div class="eyebrows">
+          <span class="tag tag--dark">SECTOR 04 // 静默信道</span>
+          <span class="tag">NO IMAGE // 无像</span>
+          <span class="tag tag--coral">CHANNEL OPEN</span>
+        </div>
+        <h1 class="hero-title" id="hero-title">
+          <span class="line">把心里的话，</span>
+          <span class="line line--two">说给神听。</span>
+        </h1>
+        <p class="hero-sub">不必等想好措辞，也不必先变得虔诚。你可以开口，可以停顿，可以只说一句「我在」。<strong>祂没有固定的样子，但祂听得见。</strong></p>
+      </div>
+
+      <article class="portal-card frame" id="portal" aria-labelledby="portal-title">
+        <div class="frame__in">
+          <header class="portal-head">
+            <span id="portal-title">聆听窗 // LISTENING WINDOW</span>
+            <span class="portal-head__right"><i aria-hidden="true"></i><span id="portal-state">STANDBY / 静候</span></span>
+          </header>
+          <div class="portal-stage" id="portal-stage">
+            <svg class="noimage" viewBox="0 0 640 264" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="void-gradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#0b0c0f"></stop>
+                  <stop offset="0.68" stop-color="#0b0c0f"></stop>
+                  <stop offset="1" stop-color="#241338"></stop>
+                </linearGradient>
+                <radialGradient id="void-glow-grad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0" stop-color="#B7A6E3" stop-opacity="0.95"></stop>
+                  <stop offset="0.55" stop-color="#B7A6E3" stop-opacity="0.35"></stop>
+                  <stop offset="1" stop-color="#B7A6E3" stop-opacity="0"></stop>
+                </radialGradient>
+                <linearGradient id="floor-fade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#0b0c0f" stop-opacity="0"></stop>
+                  <stop offset="1" stop-color="#0b0c0f" stop-opacity="0.08"></stop>
+                </linearGradient>
+              </defs>
+              <rect x="0" y="204" width="640" height="60" fill="url(#floor-fade)"></rect>
+
+              <!-- 漂白的尖塔：秩序世界的建筑，不是神的形象 -->
+              <g class="spire" fill="#fbfaf6" stroke="#0b0c0f" stroke-opacity="0.16" stroke-width="1.2">
+                <path d="M292 264 V228 H274 V198 H250 V158 H230 V108 H212 V66 H236 V38 H270 V18 H370 V38 H404 V66 H428 V108 H410 V158 H390 V198 H366 V228 H348 V264 Z"></path>
+                <path d="M270 38 H370 M236 66 H404 M212 108 H428 M230 158 H410 M250 198 H390 M274 228 H366" fill="none" stroke-opacity="0.1"></path>
+                <path d="M320 18 V0 M428 86 H486 M212 86 H154 M410 178 H470 M230 178 H170" fill="none" stroke-opacity="0.18" stroke-dasharray="2 5"></path>
+              </g>
+
+              <!-- 地面电路 -->
+              <g fill="none" stroke="#0b0c0f" stroke-opacity="0.3" stroke-width="1.2">
+                <path d="M0 214 H170 V226 H238"></path>
+                <rect x="235" y="223" width="6" height="6" fill="#0b0c0f" stroke="none"></rect>
+                <path d="M640 214 H470 V226 H402"></path>
+                <rect x="399" y="223" width="6" height="6" fill="#0b0c0f" stroke="none"></rect>
+              </g>
+
+              <!-- 光晕与秩序环 -->
+              <circle class="void-glow" cx="320" cy="132" r="94" fill="url(#void-glow-grad)"></circle>
+              <g class="ring ring--outer" fill="none" stroke="#0b0c0f" stroke-width="1.4" stroke-dasharray="2 9" stroke-opacity="0.5">
+                <circle cx="320" cy="132" r="114"></circle>
+              </g>
+              <g class="ring ring--mid" fill="none" stroke="#0b0c0f" stroke-width="2.4" stroke-dasharray="58 18 10 18 24 18" stroke-opacity="0.78">
+                <circle cx="320" cy="132" r="96"></circle>
+              </g>
+              <g class="ring ring--inner" fill="none" stroke="#fbfaf6" stroke-width="7" stroke-dasharray="26 12" stroke-opacity="0.92">
+                <circle cx="320" cy="132" r="80"></circle>
+              </g>
+              <g class="ring ring--inner-outline" fill="none" stroke="#0b0c0f" stroke-width="1.4" stroke-opacity="0.45">
+                <circle cx="320" cy="132" r="84"></circle>
+              </g>
+              <g class="orbit" fill="#fbfaf6" stroke="#0b0c0f" stroke-width="1.6">
+                <rect x="313" y="6" width="14" height="14"></rect>
+                <rect x="437" y="125" width="14" height="14"></rect>
+                <rect x="313" y="244" width="14" height="14"></rect>
+                <rect x="189" y="125" width="14" height="14"></rect>
+              </g>
+
+              <!-- 水平测量线 -->
+              <g class="measure" stroke="#0b0c0f" stroke-width="1.2">
+                <path d="M26 132 H236 M404 132 H614"></path>
+                <path d="M236 125 V139 M404 125 V139"></path>
+              </g>
+
+              <!-- 留白之门：不是偶像，只是一处空 -->
+              <g class="void-door">
+                <path class="void-flash" d="M292 216 V100 H300 V86 H340 V100 H348 V216 Z" fill="#F6F4EF" opacity="0"></path>
+                <path d="M296 216 V104 H302 V90 H338 V104 H344 V216 Z" fill="url(#void-gradient)" stroke="#0b0c0f" stroke-width="2.4"></path>
+                <path d="M304 210 V108 H309 V98 H331 V108 H336 V210" fill="none" stroke="#F6F4EF" stroke-opacity="0.62" stroke-width="1.2"></path>
+                <rect class="void-eye" x="316" y="203" width="8" height="6" fill="#F0383F"></rect>
+                <path d="M320 40 V84 M320 130 V176" fill="none" stroke="#0b0c0f" stroke-opacity="0.28" stroke-width="1.2" stroke-dasharray="2 4"></path>
+              </g>
+            </svg>
+
+            <span class="portal-tag portal-tag--left">祂没有形状<small>NO SHAPE · ONLY LISTENING</small></span>
+            <span class="portal-tag portal-tag--right">此处无像<small>NO IMAGE</small></span>
+
+            <div class="signal-strip">
+              <span class="signal-label" id="signal-label"><b>SIGNAL // MUSIC</b>SACRED LOOP</span>
+              <canvas id="signal-canvas" aria-hidden="true"></canvas>
+            </div>
+          </div>
+          <footer class="portal-foot">
+            <span>INTRO 0:04 ×1</span>
+            <span>LOOP 2:00 ×∞</span>
+            <span>SEAM 0.0 ms</span>
+          </footer>
+        </div>
+      </article>
+    </section>
+
+    <section class="side" aria-label="祈祷与回响">
+      <article class="console-card frame" id="console" aria-labelledby="console-title">
+        <div class="frame__in">
+          <header class="console-head">
+            <span id="console-title">祈祷终端 // PRAYER TERMINAL</span>
+            <span class="console-head__lights" aria-hidden="true"><i></i><i></i><i></i><b>CH-01</b></span>
+          </header>
+          <div class="console-body">
+            <p class="console-intro">现在，把注意力放回呼吸。然后开口，或写下。</p>
+
+            <div class="mode-row" role="group" aria-label="输入方式">
+              <button class="mode-btn" id="mode-voice" type="button" aria-pressed="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><rect x="9" y="3" width="6" height="11"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg>
+                语音述说
+              </button>
+              <button class="mode-btn" id="mode-text" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"></path></svg>
+                文字写下
+              </button>
+            </div>
+
+            <button class="talk-btn" id="talk-btn" type="button" aria-pressed="false">
+              <span class="talk-btn__main">
+                <span class="talk-icon" aria-hidden="true">
+                  <svg class="icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><rect x="9" y="2.5" width="6" height="11.5"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8 21.5h8"></path></svg>
+                  <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" fill="currentColor"></rect></svg>
+                </span>
+                <span id="talk-text">开口诉说</span>
+              </span>
+              <span class="talk-meter" id="talk-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <kbd id="talk-kbd">空格</kbd>
+            </button>
+
+            <div class="input-wrap">
+              <label class="sr-only" for="prayer-input">写下或说出你的祷告</label>
+              <textarea id="prayer-input" rows="3" maxlength="600" placeholder="也可以直接写在这里……" spellcheck="false" autocomplete="off"></textarea>
+              <span class="char-count" id="char-count" aria-hidden="true">0 / 600</span>
+            </div>
+
+            <div class="actions">
+              <button class="btn-offer" id="offer-btn" type="button" disabled>
+                <span id="offer-label">献给神</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="btn-clear" id="clear-btn" type="button">清空</button>
+            </div>
+
+            <p class="voice-hint" id="voice-hint" role="status" aria-live="polite">浏览器听写 · 中文（普通话）· 推荐 Edge / Safari</p>
+            <p class="privacy-line">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><rect x="5" y="10" width="14" height="10"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+              你的声音与文字只留在这台设备，不会上传服务器
+            </p>
+          </div>
+        </div>
+      </article>
+
+      <article class="echo-card frame" id="echo-card" aria-labelledby="echo-title">
+        <div class="frame__in">
+          <header class="echo-head">
+            <span id="echo-title">回响 // ECHO</span>
+            <span class="echo-head__tag" id="echo-no">WAITING</span>
+          </header>
+
+          <div class="echo-idle" id="echo-idle">
+            <span class="echo-idle__mark" aria-hidden="true">“</span>
+            <div>
+              <h2>说完之后，回响会落在这里。</h2>
+              <p>不是神谕，也不是预言。它只是一面镜子，帮你听见自己刚刚交出去的话。这段祷告会被安静地记进本机的祷告簿。</p>
+              <div class="echo-mini-chips" aria-hidden="true">
+                <i style="background:#B7A6E3"></i><i style="background:#A5D6C5"></i><i style="background:#EBD99B"></i><i style="background:#F0B4AA"></i><i style="background:#AFC1DD"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="echo-active" id="echo-active" aria-live="polite">
+            <div class="echo-top">
+              <div class="echo-lead-wrap reveal" style="--d:0ms">
+                <span class="micro-label">HEARD // 听见</span>
+                <p class="echo-lead" id="echo-lead"></p>
+              </div>
+              <div id="echo-tone" class="reveal" style="--d:60ms"></div>
+            </div>
+            <p class="echo-mirror reveal" id="echo-mirror" style="--d:140ms"></p>
+            <div class="echo-step reveal" id="echo-step-wrap" style="--d:220ms">
+              <span class="micro-label">STEP // 今日一步</span>
+              <p id="echo-step"></p>
+            </div>
+            <div class="echo-foot reveal" style="--d:300ms">
+              <span class="echo-note" id="echo-note">回响来自你的话语，不是神谕，也不代替专业帮助。</span>
+              <button class="echo-again" id="echo-again" type="button">再献一句</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="about">
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee__track">
+        <div class="marquee__group">
+          <span>神没有具体的样子</span><i class="dot dot--lav"></i>
+          <span>所以这里只留白</span><i class="dot dot--mint"></i>
+          <span>Σntrance: Dynamis · 无缝循环 04.000 ↔ 124.000</span><i class="dot dot--coral"></i>
+          <span>你的祷告只保存在这台设备</span><i class="dot dot--butter"></i>
+          <span>ORATIO // ORDO</span><i class="dot dot--lav"></i>
+        </div>
+        <div class="marquee__group">
+          <span>神没有具体的样子</span><i class="dot dot--lav"></i>
+          <span>所以这里只留白</span><i class="dot dot--mint"></i>
+          <span>Σntrance: Dynamis · 无缝循环 04.000 ↔ 124.000</span><i class="dot dot--coral"></i>
+          <span>你的祷告只保存在这台设备</span><i class="dot dot--butter"></i>
+          <span>ORATIO // ORDO</span><i class="dot dot--lav"></i>
+        </div>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <span>音乐：Σntrance: Dynamis — Free Association ·《斯普拉顿 3：秩序篇》原声</span>
+      <span>本页为非商业同人祈祷空间，与任天堂无关 · 视觉语言致敬《秩序篇》的黑白、珊瑚粉与色彩芯片</span>
+    </div>
+  </footer>
+
+  <!-- 祷告簿抽屉 -->
+  <div class="drawer" id="book-drawer" aria-hidden="true">
+    <div class="drawer__backdrop" data-close="book"></div>
+    <aside class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="book-title" tabindex="-1">
+      <header class="drawer__head">
+        <div>
+          <h2 id="book-title">祷告簿</h2>
+          <p>MEMORY // 只保存在这台设备</p>
+        </div>
+        <button class="icon-close" id="book-close" type="button" aria-label="关闭祷告簿">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"></path></svg>
+        </button>
+      </header>
+      <div class="drawer__bar">
+        <span id="book-total">共 0 条封存的祷告</span>
+        <button class="drawer__clear" id="book-clear" type="button">清空全部</button>
+      </div>
+      <div class="drawer__list" id="book-list"></div>
+    </aside>
+  </div>
+
+  <!-- 音律 / 无缝循环详情 -->
+  <div class="modal" id="signal-modal" aria-hidden="true">
+    <div class="modal__backdrop" data-close="signal"></div>
+    <section class="modal__card" role="dialog" aria-modal="true" aria-labelledby="signal-title" tabindex="-1">
+      <header class="modal__head">
+        <div>
+          <span class="modal__kicker">SIGNAL // 音律</span>
+          <h2 id="signal-title">一段会自己回家的旋律</h2>
+        </div>
+        <button class="icon-close" id="signal-close" type="button" aria-label="关闭音律详情">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"></path></svg>
+        </button>
+      </header>
+      <div class="modal__body">
+        <div class="signal-track">
+          <div>
+            <span class="micro-label micro-label--dark">NOW LOOPING</span>
+            <h3>Σntrance: Dynamis</h3>
+            <p>Free Association ·《斯普拉顿 3：秩序篇》原声</p>
+          </div>
+          <span class="signal-state" id="signal-state">前奏 / 循环已就绪</span>
+        </div>
+
+        <div class="loop-map" aria-hidden="true">
+          <div class="loop-map__ticks"><span>00:00</span><span>00:04</span><span>02:04</span><span>02:17</span></div>
+          <div class="loop-map__bar">
+            <div class="loop-map__seg loop-map__seg--intro"><span>前奏</span></div>
+            <div class="loop-map__seg loop-map__seg--loop"><span>循环 ×∞</span></div>
+            <div class="loop-map__seg loop-map__seg--tail"><span>尾奏</span></div>
+            <div class="loop-map__marker" id="playhead"></div>
+          </div>
+          <p class="loop-map__hint">示意图 · 非等比例；白线是当前播放位置</p>
+        </div>
+
+        <ul class="loop-legend">
+          <li><i class="lg lg--intro"></i><span><b>INTRO · 00:00–00:04</b>前奏只播放一次，音乐从安静里自然淡入。</span></li>
+          <li><i class="lg lg--loop"></i><span><b>LOOP · 00:04–02:04</b>主体恰好 120.000 秒。到 02:04 时，采样级跳回 00:04。</span></li>
+          <li><i class="lg lg--tail"></i><span><b>TAIL · 02:04–02:17</b>原曲的渐弱尾奏，是开头 00:00 之后那段音乐的重奏；循环时直接跳过，不进入淡出。</span></li>
+        </ul>
+
+        <div class="signal-stats">
+          <div><small>循环长度</small><b>120.000 s</b></div>
+          <div><small>循环点</small><b>04.000 ↔ 124.000 s</b></div>
+          <div><small>接缝偏移</small><b>0.0 ms</b></div>
+          <div><small>逐样本相关</small><b>0.994 – 0.997</b></div>
+        </div>
+
+        <div class="signal-note">
+          <p><strong>怎么找到的：</strong>把原曲 2:04 之后的尾段与开头逐段对齐，最佳偏移恰好是 120.000 秒；在 4.0–10.5 秒区间，两段波形的相关系数达到 0.99 以上，说明它们是同一段音乐。于是让 0:00–0:04 只响一次，之后永远在 0:04 与 2:04 之间回环。</p>
+          <p><strong>为什么听不出接缝：</strong>播放使用 Web Audio 的 <code>loopStart = 4.0</code> / <code>loopEnd = 124.0</code> 采样级循环，不做 crossfade、不用定时器拼接，也不丢半拍。接缝处的相邻采样跳变约为普通跳变的 1.04 倍，几乎与音乐本身连续。</p>
+        </div>
+
+        <div class="signal-volume">
+          <label for="signal-volume-range">音乐音量</label>
+          <input id="signal-volume-range" type="range" min="0" max="100" step="1" value="55">
+          <output id="signal-volume-out" for="signal-volume-range">55%</output>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">祷域需要 JavaScript 才能播放音乐、聆听你的声音并保存祷告。请在浏览器设置中启用 JavaScript 后刷新页面。</div>
+  </noscript>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
