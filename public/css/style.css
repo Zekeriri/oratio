@@ -111,23 +111,6 @@ body {
   background: var(--red);
 }
 
-.sky__slab {
-  position: absolute;
-  background: var(--paper-hi);
-  border: 2px solid var(--ink);
-  box-shadow: 9px 9px 0 var(--ink);
-}
-
-.sky__slab--c {
-  bottom: 17%;
-  left: 11%;
-  width: 8vmin;
-  height: 8vmin;
-  transform: rotate(22deg);
-  background: var(--mint);
-  box-shadow: 6px 6px 0 var(--ink);
-}
-
 .ash {
   position: absolute;
   inset: 0;
@@ -536,10 +519,6 @@ body {
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 720px) {
-  .sky__slab--c {
-    display: none;
-  }
-
   .sky__ring {
     width: 88vmin;
   }
