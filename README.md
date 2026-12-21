@@ -33,5 +33,5 @@ public/
   js/app.js       按钮、祈祷对话框、发送动画
   js/music.js     Web Audio 无缝循环播放器
   audio/          4s 前奏 + 120s 循环主体（ogg + m4a）
-  fonts/          Smiley Sans Oblique
+  fonts/          Smiley Sans Oblique（仅保留页面用到的字形，约 6 KB；输入框中的自定义祈祷文字会回退到系统字体）
 ```
