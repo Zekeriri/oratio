@@ -22,7 +22,7 @@
     <h1 class="verse" id="verse">祈求吧，汝将得偿所愿</h1>
 
     <div class="pray-wrap">
-      <button class="pray-btn" id="pray-btn" type="button" aria-label="祈祷。按住可以开口说出祷告，松开献上。">
+      <button class="pray-btn" id="pray-btn" type="button" aria-label="祈祷">
         <span class="pray-btn__label">祈祷</span>
       </button>
     </div>
@@ -30,6 +30,32 @@
     <div class="flash" aria-hidden="true"></div>
     <div class="chips" id="chips" aria-hidden="true"></div>
   </main>
+
+  <dialog class="pray-dialog" id="pray-dialog" aria-labelledby="pray-dialog-title">
+    <form class="pray-form" id="pray-form" novalidate>
+      <div class="pray-dialog__head">
+        <span class="pray-dialog__mark" aria-hidden="true"></span>
+        <h2 class="pray-dialog__title" id="pray-dialog-title">写下祈祷</h2>
+      </div>
+      <textarea
+        class="pray-input"
+        id="pray-input"
+        name="prayer"
+        rows="4"
+        maxlength="120"
+        placeholder="默念，或写下想对神说的话…"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+      ></textarea>
+      <p class="pray-dialog__hint">发送之后，话语便会消失，不留痕迹。</p>
+      <div class="pray-dialog__actions">
+        <button class="pray-cancel" id="pray-cancel" type="button">作罢</button>
+        <button class="pray-send" id="pray-send" type="submit">发送</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>

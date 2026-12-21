@@ -1,24 +1,85 @@
 // 无缝循环音乐播放器（Web Audio API）。
 //
-// 循环分析结论（对原始 2:21 音轨）：
-//   · 0.000s – 4.000s 为前奏，只播放一次；
-//   · 4.000s – 124.000s 为主体循环，长度恰好 120.000s；
-//   · 原曲 124.000s 之后是前奏的渐弱重奏，循环时跳过；
-//   · 全曲在 120.000s 偏移下，尾段与 4.000s 处逐样本对齐（相关系数 0.994–0.997）。
-// 这里用 AudioBufferSourceNode 的 loopStart / loopEnd 做采样级无缝回环，
-// 不依赖 setTimeout，也没有 crossfade 或静音间隙。
+// 三首曲子都按游戏 BGM 的「前奏 + 循环主体 + 淡出尾段」结构逐样本分析过：
+//
+//   1. Σntrance: Dynamis（《斯普拉顿 3：秩序篇》原声）
+//      · 0.000s – 4.000s 为前奏，只播一次；
+//      · 4.000s – 124.000s 为循环主体，长度恰好 120.000s；
+//      · 124.000s 之后是 4.000s 起的渐弱重奏，循环时跳过。
+//      · 尾段与 4.000s 处逐样本对齐（相关系数 0.994–0.997）。
+//
+//   2. 世界终结 M0010
+//      · 0.000s – 53.077s 为前奏（23 小节）；
+//      · 53.077s – 90.000s 为循环主体（16 小节，36.923s）；
+//      · 90.000s 之后是 53.077s 起的渐弱重奏，循环时跳过。
+//
+//   3. 终天教国的寂静 M0090
+//      · 0.000s – 27.103s 为前奏（14 小节）；
+//      · 27.103s – 135.490s 为循环主体（56 小节，108.387s）；
+//      · 135.490s 之后是 27.103s 起的渐弱重奏，循环时跳过。
+//
+// 播放时每首按「前奏 + 一次循环主体」完整走完，在曲尾与下一首做 2 秒等功率
+// 交叉淡化，三首永不停歇地轮转。所有时间点都提前排进 AudioContext 时间轴，
+// 标签页切到后台被节流也不会断档。
 
-export const LOOP_SPEC = {
-  introStart: 0,
-  loopStart: 4.0,
-  loopEnd: 124.0,
-  loopLength: 120.0,
-  sourceDuration: 124.0,
-};
+export const TRACKS = [
+  {
+    id: 'entrance-dynamis',
+    title: 'Σntrance: Dynamis',
+    ogg: 'audio/entrance-dynamis.ogg',
+    m4a: 'audio/entrance-dynamis.m4a',
+    loopStart: 4.0,
+    loopEnd: 124.0,
+    loopLength: 120.0,
+  },
+  {
+    id: 'world-end',
+    title: '世界终结',
+    ogg: 'audio/world-end.ogg',
+    m4a: 'audio/world-end.m4a',
+    loopStart: 53.07694,
+    loopEnd: 90.0,
+    loopLength: 36.92306,
+  },
+  {
+    id: 'final-heaven-silence',
+    title: '终天教国的寂静',
+    ogg: 'audio/final-heaven-silence.ogg',
+    m4a: 'audio/final-heaven-silence.m4a',
+    loopStart: 27.1029,
+    loopEnd: 135.49,
+    loopLength: 108.3871,
+  },
+];
 
-function orderedSources() {
-  const ogg = 'audio/entrance-dynamis.ogg';
-  const m4a = 'audio/entrance-dynamis.m4a';
+export const LOOP_SPEC = TRACKS[0];
+
+/** 两首之间的交叉淡化时长（秒）。 */
+export const CROSSFADE = 2.0;
+
+const SCHEDULE_HORIZON = 300; // 提前排程 5 分钟（远大于后台计时器节流间隔）
+const SCHEDULE_INTERVAL = 15000; // 每 15 秒补一次排程
+const CURVE_STEPS = 48;
+
+function makeFadeInCurve() {
+  const curve = new Float32Array(CURVE_STEPS);
+  for (let i = 0; i < CURVE_STEPS; i += 1) {
+    curve[i] = Math.sin((i / (CURVE_STEPS - 1)) * Math.PI * 0.5);
+  }
+  return curve;
+}
+
+function makeFadeOutCurve() {
+  const curve = new Float32Array(CURVE_STEPS);
+  for (let i = 0; i < CURVE_STEPS; i += 1) {
+    curve[i] = Math.cos((i / (CURVE_STEPS - 1)) * Math.PI * 0.5);
+  }
+  return curve;
+}
+
+function orderedSources(track) {
+  const ogg = track.ogg;
+  const m4a = track.m4a;
   try {
     const probe = document.createElement('audio');
     const opusOk =
@@ -29,8 +90,6 @@ function orderedSources() {
   } catch { /* noop */ }
   return [ogg, m4a];
 }
-
-const AUDIO_SOURCES = orderedSources();
 
 async function fetchArrayBuffer(url, onProgress) {
   const response = await fetch(url, { cache: 'force-cache' });
@@ -61,41 +120,61 @@ async function fetchArrayBuffer(url, onProgress) {
 }
 
 export class SeamlessMusic {
-  constructor() {
+  constructor(tracks = TRACKS) {
+    this.tracks = tracks;
     this.ctx = null;
-    this.buffer = null;
-    this.source = null;
+    this.buffers = tracks.map(() => null);
     this.gain = null;
     this.analyser = null;
     this.freq = null;
 
     this.playing = false;
     this.hasStarted = false;
+    this.index = 0;
     this.pausedAt = 0;
-    this.startOffset = 0;
     this.startedAt = 0;
-    this._wrapsSeen = 0;
+    this.startOffset = 0;
     this.loopsDone = 0;
+
+    this.decks = [];
+    this._nextIndex = 0;
+    this._nextOffset = 0;
+    this._nextStartAt = Infinity;
+    this._nextFadeIn = CROSSFADE;
+    this._timer = 0;
+    this._completed = 0;
 
     this.volume = 0.55;
     this.muted = false;
 
     this.onStateChange = null;
     this.onWrap = null;
+    this.onTrackChange = null;
     this._loadPromise = null;
+
+    this._fadeInCurve = makeFadeInCurve();
+    this._fadeOutCurve = makeFadeOutCurve();
   }
 
   get isReady() {
-    return Boolean(this.buffer && this.ctx);
+    return Boolean(this.ctx && this.buffers.every(Boolean));
   }
 
-  get loopEndEffective() {
-    if (!this.buffer) return LOOP_SPEC.loopEnd;
-    return Math.min(LOOP_SPEC.loopEnd, this.buffer.duration);
+  /** 当前正在播放（或即将播放）的曲目序号。 */
+  get currentIndex() {
+    if (!this.ctx || !this.playing) return this.index;
+    const deck = this._activeDeck(this.ctx.currentTime);
+    return deck ? deck.index : this.index;
   }
 
-  get loopLengthEffective() {
-    return Math.max(0.1, this.loopEndEffective - LOOP_SPEC.loopStart);
+  get currentTrack() {
+    return this.tracks[this.currentIndex];
+  }
+
+  loopEndFor(index) {
+    const track = this.tracks[index];
+    const buffer = this.buffers[index];
+    return buffer ? Math.min(track.loopEnd, buffer.duration) : track.loopEnd;
   }
 
   _notify() {
@@ -104,6 +183,7 @@ export class SeamlessMusic {
       ready: this.isReady,
       muted: this.muted,
       volume: this.volume,
+      trackIndex: this.currentIndex,
     });
   }
 
@@ -135,27 +215,20 @@ export class SeamlessMusic {
     this.analyser.connect(ctx.destination);
   }
 
+  /** 三首曲子一起预载，这样排程交叉淡化时不需要中途再去等网络。 */
   async load(onProgress) {
-    if (this.buffer) return this.buffer;
+    if (this.buffers.every(Boolean)) return this.buffers;
     if (!this.ctx) await this.prime();
     if (this._loadPromise) return this._loadPromise;
 
     this._loadPromise = (async () => {
-      const errors = [];
-      for (const url of AUDIO_SOURCES) {
-        try {
-          const raw = await fetchArrayBuffer(url, onProgress);
-          const decoded = await this.ctx.decodeAudioData(raw.slice(0));
-          if (decoded && decoded.duration > LOOP_SPEC.loopStart + 5) {
-            this.buffer = decoded;
-            return decoded;
-          }
-          errors.push(`${url}: 音频数据异常`);
-        } catch (error) {
-          errors.push(`${url}: ${error?.message || error}`);
-        }
-      }
-      throw new Error(`音乐加载失败（${errors.join('；')}）`);
+      await Promise.all(
+        this.tracks.map(async (track, i) => {
+          if (this.buffers[i]) return;
+          this.buffers[i] = await this._loadTrack(track, onProgress);
+        }),
+      );
+      return this.buffers;
     })();
 
     try {
@@ -165,72 +238,196 @@ export class SeamlessMusic {
     }
   }
 
-  _spawn(offset, fadeIn = 0) {
-    const ctx = this.ctx;
-    this._stopSource();
-    const src = ctx.createBufferSource();
-    src.buffer = this.buffer;
-    src.loop = true;
-    src.loopStart = LOOP_SPEC.loopStart;
-    src.loopEnd = this.loopEndEffective;
-    src.connect(this.gain);
-
-    const now = ctx.currentTime;
-    const target = this.muted ? 0 : this.volume;
-    const param = this.gain.gain;
-    param.cancelScheduledValues(now);
-    const safeOffset = Math.max(0, Math.min(offset, Math.max(0, this.loopEndEffective - 0.02)));
-    if (fadeIn > 0) {
-      param.setValueAtTime(0, now);
-      param.linearRampToValueAtTime(target, now + fadeIn);
-    } else {
-      param.setValueAtTime(target, now);
+  async _loadTrack(track, onProgress) {
+    const errors = [];
+    for (const url of orderedSources(track)) {
+      try {
+        const raw = await fetchArrayBuffer(url, onProgress);
+        const decoded = await this.ctx.decodeAudioData(raw.slice(0));
+        if (decoded && decoded.duration > Math.min(track.loopEnd, 10) - 0.5) {
+          return decoded;
+        }
+        errors.push(`${url}: 音频数据异常`);
+      } catch (error) {
+        errors.push(`${url}: ${error?.message || error}`);
+      }
     }
-    src.start(now, safeOffset);
-    this.source = src;
-    this.startedAt = now;
-    this.startOffset = safeOffset;
-    this._wrapsSeen = 0;
+    throw new Error(`音乐加载失败（${track.title}：${errors.join('；')}）`);
   }
 
-  _stopSource() {
-    if (!this.source) return;
-    try { this.source.stop(); } catch { /* already stopped */ }
-    try { this.source.disconnect(); } catch { /* noop */ }
-    this.source = null;
-  }
-
-  async start({ fadeIn = 0.7 } = {}) {
-    if (!this.buffer) throw new Error('音乐尚未加载');
+  async start({ fadeIn = 0.7, trackIndex } = {}) {
+    if (!this.buffers.every(Boolean)) await this.load();
     await this.prime();
     if (this.playing) return;
-    const offset = this.hasStarted ? this.pausedAt : 0;
-    this._spawn(offset, fadeIn);
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const count = this.tracks.length;
+    let index = Number.isInteger(trackIndex) ? trackIndex : this.index;
+    index = ((index % count) + count) % count;
+
+    let offset = this.hasStarted ? this.pausedAt : 0;
+    const loopEnd = this.loopEndFor(index);
+    // 续播位置太靠近曲尾就直接从头开始，避免没有空间做淡化。
+    if (offset < 0 || offset > loopEnd - CROSSFADE * 2.2) offset = 0;
+
+    const master = this.gain.gain;
+    master.cancelScheduledValues(now);
+    master.setValueAtTime(this.muted ? 0 : this.volume, now);
+
+    const startAt = now + 0.06;
+    this.index = index;
+    this.startedAt = startAt;
+    this.startOffset = offset;
     this.playing = true;
     this.hasStarted = true;
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => { /* 等第一次用户手势再恢复 */ });
+    this._completed = 0;
+    this.loopsDone = 0;
+
+    this._nextIndex = index;
+    this._nextOffset = offset;
+    this._nextStartAt = startAt;
+    this._nextFadeIn = Math.max(0.08, fadeIn);
+
+    this._scheduleUntil(startAt + SCHEDULE_HORIZON);
+    this._armTimer();
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => { /* 等第一次用户手势再恢复 */ });
     }
     this._notify();
+  }
+
+  _armTimer() {
+    this._clearTimer();
+    this._timer = window.setTimeout(() => {
+      this._timer = 0;
+      if (!this.playing || !this.ctx) return;
+      this._scheduleUntil(this.ctx.currentTime + SCHEDULE_HORIZON);
+      this._armTimer();
+    }, SCHEDULE_INTERVAL);
+  }
+
+  _clearTimer() {
+    if (this._timer) {
+      window.clearTimeout(this._timer);
+      this._timer = 0;
+    }
+  }
+
+  /** 把未来 SCHEDULE_HORIZON 秒内的所有曲目节点排进音频时钟。 */
+  _scheduleUntil(limit) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const single = this.tracks.length === 1;
+    let guard = 0;
+
+    while (this._nextStartAt < limit && guard < 8) {
+      guard += 1;
+      const index = this._nextIndex;
+      const track = this.tracks[index];
+      const buffer = this.buffers[index];
+      if (!buffer) break;
+
+      const loopEnd = this.loopEndFor(index);
+      const offset = Math.max(0, Math.min(this._nextOffset, loopEnd - 0.05));
+      const startAt = this._nextStartAt;
+      const remaining = loopEnd - offset;
+      const fadeInDur = Math.min(this._nextFadeIn, Math.max(0.05, remaining - 0.05));
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const deckGain = ctx.createGain();
+      deckGain.gain.value = 0;
+      src.connect(deckGain);
+      deckGain.connect(this.gain);
+
+      const g = deckGain.gain;
+      let endAt;
+
+      if (single) {
+        // 只有一首曲子时用采样级 loop 永久循环。
+        src.loop = true;
+        src.loopStart = track.loopStart;
+        src.loopEnd = loopEnd;
+        endAt = Infinity;
+        g.setValueCurveAtTime(this._fadeInCurve, startAt, fadeInDur);
+        src.start(startAt, offset);
+        this._nextStartAt = Infinity;
+      } else {
+        endAt = startAt + remaining;
+        const outStart = Math.max(endAt - CROSSFADE, startAt + fadeInDur);
+        // 淡入曲线结尾停在 1，保持到 outStart，再由淡出曲线降到 0。
+        if (fadeInDur > 0.02) {
+          g.setValueCurveAtTime(this._fadeInCurve, startAt, fadeInDur);
+        } else {
+          g.setValueAtTime(1, startAt);
+        }
+        g.setValueCurveAtTime(this._fadeOutCurve, outStart, CROSSFADE);
+
+        src.start(startAt, offset);
+        src.stop(endAt + 0.08);
+
+        this._nextIndex = (index + 1) % this.tracks.length;
+        this._nextOffset = 0;
+        this._nextFadeIn = CROSSFADE;
+        this._nextStartAt = endAt;
+      }
+
+      const deck = { src, gain: deckGain, index, startAt, endAt, offset };
+      this.decks.push(deck);
+
+      src.onended = () => {
+        const k = this.decks.indexOf(deck);
+        if (k >= 0) this.decks.splice(k, 1);
+        try { src.disconnect(); } catch { /* noop */ }
+        try { deckGain.disconnect(); } catch { /* noop */ }
+        if (this.playing && !single) {
+          this._completed += 1;
+          this.loopsDone = this._completed;
+          this.onWrap?.(this._completed);
+        }
+      };
+    }
+  }
+
+  _activeDeck(now) {
+    let latest = null;
+    for (const deck of this.decks) {
+      if (deck.startAt <= now && now < deck.endAt) {
+        if (!latest || deck.startAt >= latest.startAt) latest = deck;
+      }
+    }
+    return latest;
   }
 
   pause() {
     if (!this.playing) return;
     const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const active = this._activeDeck(now);
+    if (active) this.index = active.index;
     this.pausedAt = this.getPosition();
     this.playing = false;
-    const src = this.source;
-    this.source = null;
-    if (src) {
-      const now = ctx.currentTime;
-      const param = this.gain.gain;
-      try {
-        if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
-        else param.cancelScheduledValues(now);
-        param.linearRampToValueAtTime(0, now + 0.045);
-      } catch { /* noop */ }
-      try { src.stop(now + 0.06); } catch { /* noop */ }
-      window.setTimeout(() => { try { src.disconnect(); } catch { /* noop */ } }, 140);
+    this._clearTimer();
+
+    const decks = this.decks;
+    this.decks = [];
+    const master = this.gain.gain;
+    try {
+      if (typeof master.cancelAndHoldAtTime === 'function') master.cancelAndHoldAtTime(now);
+      else master.cancelScheduledValues(now);
+      master.setValueAtTime(master.value, now);
+      master.linearRampToValueAtTime(0, now + 0.05);
+    } catch { /* noop */ }
+
+    for (const deck of decks) {
+      deck.src.onended = null;
+      try { deck.src.stop(now + 0.07); } catch { /* noop */ }
+      window.setTimeout(() => {
+        try { deck.src.disconnect(); } catch { /* noop */ }
+        try { deck.gain.disconnect(); } catch { /* noop */ }
+      }, 160);
     }
     this._notify();
   }
@@ -240,56 +437,54 @@ export class SeamlessMusic {
       this.pause();
       return false;
     }
-    await this.start({ fadeIn: this.hasStarted ? 0.18 : 0.7 });
+    await this.start({ fadeIn: this.hasStarted ? 0.25 : 0.7 });
     return true;
   }
 
   setVolume(nextVolume) {
     const value = Math.max(0, Math.min(1, Number(nextVolume) || 0));
     this.volume = value;
-    if (this.playing && !this.muted && this.ctx) {
+    if (this.ctx && this.gain) {
       const now = this.ctx.currentTime;
       const param = this.gain.gain;
       param.cancelScheduledValues(now);
-      param.setValueAtTime(Math.max(0.0001, param.value), now);
-      param.linearRampToValueAtTime(value, now + 0.08);
+      param.setValueAtTime(this.muted || !this.playing ? 0 : value, now);
     }
     this._notify();
   }
 
   setMuted(nextMuted) {
     this.muted = Boolean(nextMuted);
-    if (this.playing && this.ctx) {
+    if (this.ctx && this.gain && this.playing) {
       const now = this.ctx.currentTime;
       const param = this.gain.gain;
       param.cancelScheduledValues(now);
-      param.setValueAtTime(Math.max(0.0001, param.value), now);
-      param.linearRampToValueAtTime(this.muted ? 0 : this.volume, now + 0.08);
+      param.setValueAtTime(this.muted ? 0 : this.volume, now);
     }
     this._notify();
   }
 
   getPosition() {
-    if (!this.isReady) return 0;
+    if (!this.ctx) return 0;
     if (!this.playing) return this.hasStarted ? this.pausedAt : 0;
-    const loopStart = LOOP_SPEC.loopStart;
-    const loopEnd = this.loopEndEffective;
-    const raw = this.startOffset + (this.ctx.currentTime - this.startedAt);
+    const now = this.ctx.currentTime;
+    const deck = this._activeDeck(now);
+    if (!deck) return 0;
+    const track = this.tracks[deck.index];
+    const loopEnd = this.loopEndFor(deck.index);
+    const raw = deck.offset + Math.max(0, now - deck.startAt);
     if (raw < loopEnd) return Math.max(0, raw);
-    return loopStart + ((raw - loopEnd) % this.loopLengthEffective);
+    const loopLen = Math.max(0.1, loopEnd - track.loopStart);
+    return track.loopStart + ((raw - loopEnd) % loopLen);
   }
 
-  /** 每帧调用：检测回环发生，触发一次 onWrap。 */
+  /** 每帧调用：检测曲目切换。 */
   update() {
-    if (!this.playing || !this.isReady) return;
-    const loopEnd = this.loopEndEffective;
-    const raw = this.startOffset + (this.ctx.currentTime - this.startedAt);
-    const wraps = raw < loopEnd ? 0 : Math.floor((raw - loopEnd) / this.loopLengthEffective) + 1;
-    if (wraps > this._wrapsSeen) {
-      const delta = wraps - this._wrapsSeen;
-      this._wrapsSeen = wraps;
-      this.loopsDone += delta;
-      this.onWrap?.(this.loopsDone);
+    if (!this.playing || !this.ctx) return;
+    const deck = this._activeDeck(this.ctx.currentTime);
+    if (deck && deck.index !== this.index) {
+      this.index = deck.index;
+      this.onTrackChange?.(deck.index, this.tracks[deck.index]);
     }
   }
 

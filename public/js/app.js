@@ -1,18 +1,23 @@
 // 一个页面，一句话，一个按钮。
-// 点击「祈祷」把祷告送出去；不保存任何内容，也不留下任何记录。
-// 按住按钮可以开口说出来，松手即献上。
-// 背景音乐使用 music.js 里的采样级无缝循环（4.000s ↔ 124.000s，120 秒）。
+// 点击「祈祷」打开对话框，写下祷告（也可以用输入法自带的语音输入）后发送；
+// 话语化作微光飞向天上，随即消失——不保存、不上传、不留任何记录。
+// 背景音乐由 music.js 负责：三首曲子各自按循环点无缝衔接，永不停歇地轮转。
 
 import { SeamlessMusic } from './music.js';
 
 const VERSE = '祈求吧，汝将得偿所愿';
 const PALETTE = ['#b7a6e3', '#a5d6c5', '#ebd99b', '#f6b3aa', '#c8f169', '#faf9f5'];
+const MAX_PRAYER = 120;
 
 const stage = document.getElementById('stage');
 const verse = document.getElementById('verse');
 const prayBtn = document.getElementById('pray-btn');
 const chips = document.getElementById('chips');
 const ash = document.getElementById('ash');
+const dialog = document.getElementById('pray-dialog');
+const form = document.getElementById('pray-form');
+const input = document.getElementById('pray-input');
+const cancelBtn = document.getElementById('pray-cancel');
 
 const reducedMotion = () =>
   Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -92,17 +97,16 @@ function seedAsh() {
 seedAsh();
 
 /* -------------------------------------------------------------------------- */
-/* 献上：光晕 + 小方块飞向天上 + 句子升起                                      */
+/* 献上：光晕 + 小方块飞向天上 + 祷告升起消散                                  */
 /* -------------------------------------------------------------------------- */
 
 let sendLock = false;
 let restoreTimer = 0;
 
-function burst() {
+function burst(cx, cy, rect) {
   if (reducedMotion() || !chips) return;
-  const rect = prayBtn.getBoundingClientRect();
-  const cx = rect.left + rect.width / 2;
-  const cy = rect.top + rect.height / 2;
+  const spreadW = rect ? rect.width : 150;
+  const spreadH = rect ? rect.height : 70;
   for (let i = 0; i < 18; i += 1) {
     const chip = document.createElement('i');
     chip.className = 'chip';
@@ -113,8 +117,8 @@ function burst() {
     const dur = 0.75 + Math.random() * 0.55;
     const delay = Math.random() * 0.12;
     chip.style.cssText = [
-      `left:${(cx + (Math.random() - 0.5) * rect.width * 0.55).toFixed(1)}px`,
-      `top:${(cy + (Math.random() - 0.5) * rect.height * 0.55).toFixed(1)}px`,
+      `left:${(cx + (Math.random() - 0.5) * spreadW * 0.55).toFixed(1)}px`,
+      `top:${(cy + (Math.random() - 0.5) * spreadH * 0.55).toFixed(1)}px`,
       `width:${size.toFixed(1)}px`,
       `height:${size.toFixed(1)}px`,
       `background:${PALETTE[i % PALETTE.length]}`,
@@ -129,21 +133,28 @@ function burst() {
   }
 }
 
-function send() {
+function send(text = '', originRect = null) {
   if (sendLock) return;
   sendLock = true;
   window.setTimeout(() => {
     sendLock = false;
   }, 480);
 
+  const line = text ? text : VERSE;
+  verse.textContent = line;
+  verse.classList.toggle('is-prayer', Boolean(text));
+
   stage.classList.remove('is-sending');
   void stage.offsetWidth;
   stage.classList.add('is-sending');
-  burst();
+
+  const rect = originRect || prayBtn.getBoundingClientRect();
+  burst(rect.left + rect.width / 2, rect.top + rect.height / 2, rect);
 
   window.clearTimeout(restoreTimer);
   restoreTimer = window.setTimeout(() => {
     stage.classList.remove('is-sending');
+    verse.classList.remove('is-prayer');
     verse.textContent = VERSE;
     verse.classList.remove('is-returning');
     void verse.offsetWidth;
@@ -153,183 +164,83 @@ function send() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 按住说话（可选增强）：同一枚按钮，按住开口，松开献上                       */
+/* 对话框：写下祷告后发送。内容只存在于输入框里，关闭即清空，不写入任何地方   */
 /* -------------------------------------------------------------------------- */
 
-let SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-const HOLD_MS = 260;
-
-let rec = null;
-let listening = false;
-let spoken = '';
-let holdTimer = 0;
-let suppressClick = false;
-
-function collectTranscript(event) {
-  let text = '';
-  for (let i = 0; i < event.results.length; i += 1) {
-    text += event.results[i][0]?.transcript || '';
-  }
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-function startListening() {
-  if (!SR || listening) return;
-  spoken = '';
-  let r;
-  try {
-    r = new SR();
-    r.lang = 'zh-CN';
-    r.continuous = true;
-    r.interimResults = true;
-    r.maxAlternatives = 1;
-  } catch {
+function openDialog() {
+  if (typeof dialog.showModal !== 'function') {
+    // 极老浏览器不支持 <dialog>：退回直接献上。
+    send('');
     return;
   }
-
-  r.onresult = (event) => {
-    if (rec !== r) return;
-    const text = collectTranscript(event);
-    if (text) {
-      spoken = text;
-      verse.textContent = text;
-    }
-  };
-  r.onerror = () => {
-    // 听写不可用时保持安静：松开按钮仍然会把祷告送出去。
-  };
-  r.onend = () => {
-    if (rec === r) {
-      listening = false;
-      stage.classList.remove('is-listening');
-      rec = null;
-    }
-  };
-
-  rec = r;
-  listening = true;
-  stage.classList.add('is-listening');
-  try {
-    r.start();
-  } catch {
-    listening = false;
-    rec = null;
-    stage.classList.remove('is-listening');
-  }
-}
-
-function stopListening() {
-  if (!listening || !rec) return Promise.resolve();
-  listening = false;
-  const r = rec;
-  rec = null;
-  stage.classList.remove('is-listening');
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    r.onend = finish;
-    r.onerror = finish;
-    r.onresult = (event) => {
-      const text = collectTranscript(event);
-      if (text) {
-        spoken = text;
-        verse.textContent = text;
-      }
-    };
+  if (dialog.open) return;
+  input.value = '';
+  dialog.showModal();
+  window.requestAnimationFrame(() => {
     try {
-      r.stop();
+      input.focus({ preventScroll: true });
     } catch {
-      finish();
+      input.focus();
     }
-    window.setTimeout(finish, 280);
   });
 }
 
-function resetListening() {
-  window.clearTimeout(holdTimer);
-  if (listening) {
-    listening = false;
-    const r = rec;
-    rec = null;
-    stage.classList.remove('is-listening');
-    if (r) {
-      r.onresult = null;
-      r.onerror = null;
-      r.onend = null;
-      try {
-        r.abort();
-      } catch {
-        /* noop */
-      }
-    }
-  }
-  spoken = '';
-  if (!stage.classList.contains('is-sending')) verse.textContent = VERSE;
+function closeDialog() {
+  input.value = ''; // 先清空再关闭：祷告不留痕迹。
+  if (dialog.open) dialog.close();
 }
 
-prayBtn.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
-  suppressClick = false;
-  spoken = '';
+dialog.addEventListener('click', (event) => {
+  // 点背景遮罩关闭
+  if (event.target === dialog) closeDialog();
+});
+
+dialog.addEventListener('cancel', (event) => {
+  // Esc 关闭走同一条路：清空输入框，不留痕迹。
+  event.preventDefault();
+  closeDialog();
+});
+
+dialog.addEventListener('close', () => {
+  // 关闭即清空：祷告不留痕迹。
+  input.value = '';
   try {
-    prayBtn.setPointerCapture(event.pointerId);
+    prayBtn.focus({ preventScroll: true });
   } catch {
-    /* noop */
-  }
-  window.clearTimeout(holdTimer);
-  if (!SR) return;
-  holdTimer = window.setTimeout(() => {
-    startListening();
-  }, HOLD_MS);
-});
-
-prayBtn.addEventListener('pointerup', async () => {
-  window.clearTimeout(holdTimer);
-  if (!listening) return; // 短按：交给 click 处理
-  suppressClick = true;
-  await stopListening();
-  send();
-});
-
-prayBtn.addEventListener('pointercancel', () => {
-  window.clearTimeout(holdTimer);
-  if (listening) {
-    suppressClick = true;
-    resetListening();
+    prayBtn.focus();
   }
 });
 
-prayBtn.addEventListener('click', () => {
-  if (suppressClick) {
-    suppressClick = false;
-    return;
+cancelBtn.addEventListener('click', closeDialog);
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = input.value.replace(/\s+/g, ' ').trim().slice(0, MAX_PRAYER);
+  const rect = form.getBoundingClientRect();
+  input.value = '';
+  closeDialog();
+  send(text, rect);
+});
+
+input.addEventListener('keydown', (event) => {
+  if (event.isComposing) return; // 输入法选词时的回车不触发发送
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    if (typeof form.requestSubmit === 'function') form.requestSubmit();
+    else form.dispatchEvent(new Event('submit', { cancelable: true }));
   }
-  send();
 });
 
-prayBtn.addEventListener('contextmenu', (event) => event.preventDefault());
-
-window.addEventListener('blur', () => {
-  if (listening) resetListening();
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && listening) resetListening();
-});
+prayBtn.addEventListener('click', openDialog);
 
 // 调试用（不影响正常访问）。
 window.__ORATIO__ = {
   music,
   send,
-  setSpeechCtor(ctor) {
-    SR = ctor || window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  },
+  openDialog,
+  closeDialog,
   state: {
-    get listening() { return listening; },
-    get spoken() { return spoken; },
+    get dialogOpen() { return dialog.open; },
+    get prayerText() { return input.value; },
   },
 };

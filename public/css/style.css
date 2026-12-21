@@ -194,7 +194,9 @@ body {
   animation: verseReturn 0.55s cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 
-.is-listening .verse {
+.verse.is-prayer {
+  font-size: clamp(1.35rem, 3.6vw, 2.6rem);
+  line-height: 1.45;
   text-shadow:
     4px 4px 0 var(--lime),
     8px 8px 0 rgba(11, 12, 15, 0.1);
@@ -244,8 +246,6 @@ body {
   transition: transform 0.14s ease, background-color 0.2s ease;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
-  -webkit-touch-callout: none;
 }
 
 .pray-btn::before {
@@ -286,15 +286,6 @@ body {
 
 .is-sending .pray-wrap::before {
   transform: translate(6px, 6px);
-}
-
-.is-listening .pray-btn {
-  transform: translate(-2px, -2px);
-}
-
-.is-listening .pray-wrap::before {
-  background: var(--red);
-  animation: shadowPulse 1s ease-in-out infinite;
 }
 
 /* 献上时的光晕与微闪 */
@@ -359,16 +350,6 @@ body {
   }
 }
 
-@keyframes shadowPulse {
-  0%,
-  100% {
-    transform: translate(10px, 10px);
-  }
-  50% {
-    transform: translate(16px, 16px);
-  }
-}
-
 @keyframes ascend {
   0% {
     opacity: 1;
@@ -429,6 +410,162 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
+/* 祈祷对话框：硬切角墨色卡片，写下的祷告发送即消散                    */
+/* ------------------------------------------------------------------ */
+
+.pray-dialog {
+  width: min(92vw, 460px);
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-hi);
+  overflow: visible;
+  filter: drop-shadow(12px 12px 0 var(--coral-deep));
+}
+
+.pray-dialog::backdrop {
+  background: rgba(11, 12, 15, 0.44);
+  backdrop-filter: blur(2px);
+}
+
+.pray-form {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 26px 22px;
+  background: var(--ink);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+  animation: dialogIn 0.24s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.pray-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pray-dialog__mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--lime);
+  box-shadow: 4px 4px 0 var(--coral);
+}
+
+.pray-dialog__title {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(1.2rem, 4.6vw, 1.5rem);
+  letter-spacing: 0.1em;
+  color: var(--paper-hi);
+}
+
+.pray-input {
+  width: 100%;
+  min-height: 128px;
+  padding: 14px 16px;
+  resize: none;
+  border: 2px solid rgba(250, 249, 245, 0.22);
+  border-radius: 0;
+  background: #15161b;
+  color: var(--paper-hi);
+  font-family: inherit;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+  outline: none;
+  caret-color: var(--lime);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.pray-input::placeholder {
+  color: rgba(250, 249, 245, 0.4);
+}
+
+.pray-input:focus {
+  border-color: var(--lime);
+  background: #191a20;
+}
+
+.pray-dialog__hint {
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  color: rgba(250, 249, 245, 0.55);
+}
+
+.pray-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+  margin-top: 2px;
+}
+
+.pray-cancel {
+  margin: 0;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: rgba(250, 249, 245, 0.7);
+  font-family: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.14em;
+  transition: color 0.16s ease;
+}
+
+.pray-cancel:hover {
+  color: var(--paper-hi);
+}
+
+.pray-send {
+  margin: 0;
+  padding: 12px 34px;
+  border: 0;
+  cursor: pointer;
+  background: var(--lime);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  transition: transform 0.12s ease, background-color 0.18s ease;
+}
+
+.pray-send:hover {
+  background: var(--paper-hi);
+}
+
+.pray-send:active {
+  transform: translate(2px, 2px);
+}
+
+.pray-cancel:focus-visible,
+.pray-send:focus-visible {
+  outline: 2px solid var(--coral-hi);
+  outline-offset: 3px;
+}
+
+@keyframes dialogIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* 小屏与减少动态偏好                                                  */
 /* ------------------------------------------------------------------ */
 
@@ -464,7 +601,7 @@ body {
     animation-duration: 0.3s;
   }
 
-  .is-listening .pray-wrap::before {
+  .pray-form {
     animation: none;
   }
 }
