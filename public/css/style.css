@@ -190,6 +190,13 @@ body {
 }
 
 /* 按钮 */
+.pray-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 3vh, 26px);
+}
+
 .pray-wrap {
   position: relative;
   display: inline-block;
@@ -269,6 +276,37 @@ body {
 
 .is-sending .pray-wrap::before {
   transform: translate(6px, 6px);
+}
+
+/* 按钮下方的全网祈祷次数 */
+.pray-count {
+  margin: 0;
+  color: rgba(11, 12, 15, 0.62);
+  font-size: clamp(0.92rem, 1.6vw, 1.06rem);
+  line-height: 1;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pray-count.is-bump {
+  animation: countBump 0.42s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@keyframes countBump {
+  0% {
+    transform: scale(1);
+    color: rgba(11, 12, 15, 0.62);
+  }
+  35% {
+    transform: scale(1.16);
+    color: var(--coral-deep);
+  }
+  100% {
+    transform: scale(1);
+    color: rgba(11, 12, 15, 0.62);
+  }
 }
 
 /* 献上时的光晕与微闪 */
@@ -547,6 +585,10 @@ body {
   }
 
   .pray-form {
+    animation: none;
+  }
+
+  .pray-count.is-bump {
     animation: none;
   }
 }

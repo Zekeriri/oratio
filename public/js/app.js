@@ -4,6 +4,7 @@
 // 背景音乐使用 music.js 里的采样级无缝循环（4.000s ↔ 124.000s，120 秒）。
 
 import { SeamlessMusic } from './music.js';
+import { PrayerCounter } from './counter.js';
 
 const VERSE = '祈求吧，汝将得偿所愿';
 const PALETTE = ['#b7a6e3', '#a5d6c5', '#ebd99b', '#f6b3aa', '#c8f169', '#faf9f5'];
@@ -18,9 +19,35 @@ const dialog = document.getElementById('pray-dialog');
 const form = document.getElementById('pray-form');
 const input = document.getElementById('pray-input');
 const cancelBtn = document.getElementById('pray-cancel');
+const countEl = document.getElementById('pray-count');
 
 const reducedMotion = () =>
   Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/* -------------------------------------------------------------------------- */
+/* 全网祈祷次数：每次献上 +1，总数所有人共享                                  */
+/* -------------------------------------------------------------------------- */
+
+const prayers = new PrayerCounter();
+
+function renderPrayerCount(value, bump = false) {
+  if (!countEl) return;
+  countEl.textContent = `已祈祷 ${value.toLocaleString('zh-CN')} 次`;
+  if (bump && !reducedMotion()) {
+    countEl.classList.remove('is-bump');
+    void countEl.offsetWidth;
+    countEl.classList.add('is-bump');
+  }
+}
+
+prayers.onChange((value) => renderPrayerCount(value));
+renderPrayerCount(prayers.restore());
+prayers.refresh();
+
+function recordPrayer() {
+  prayers.hit(); // 同步先 +1（触发 onChange 更新文字）
+  renderPrayerCount(prayers.value, true); // 再补一次跳动反馈
+}
 
 /* -------------------------------------------------------------------------- */
 /* 背景音乐：能自动播放就直接播；被浏览器拦截时，第一次触碰立刻接上           */
@@ -133,6 +160,8 @@ function send(text = '', originRect = null) {
     sendLock = false;
   }, 480);
 
+  recordPrayer();
+
   const line = text ? text : VERSE;
   verse.textContent = line;
   verse.classList.toggle('is-prayer', Boolean(text));
@@ -229,6 +258,7 @@ prayBtn.addEventListener('click', openDialog);
 // 调试用（不影响正常访问）。
 window.__ORATIO__ = {
   music,
+  prayers,
   send,
   openDialog,
   closeDialog,
