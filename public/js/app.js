@@ -1,7 +1,7 @@
 // 一个页面，一句话，一个按钮。
 // 点击「祈祷」打开对话框，写下祷告（也可以用输入法自带的语音输入）后发送；
 // 话语化作微光飞向天上，随即消失——不保存、不上传、不留任何记录。
-// 背景音乐由 music.js 负责：三首曲子各自按循环点无缝衔接，永不停歇地轮转。
+// 背景音乐由 music.js 负责：每次随机挑一首无缝循环，右下角可暂停 / 换一首。
 
 import { SeamlessMusic } from './music.js';
 
@@ -18,6 +18,9 @@ const dialog = document.getElementById('pray-dialog');
 const form = document.getElementById('pray-form');
 const input = document.getElementById('pray-input');
 const cancelBtn = document.getElementById('pray-cancel');
+const musicCtl = document.getElementById('music-ctl');
+const musicToggle = document.getElementById('music-toggle');
+const musicNext = document.getElementById('music-next');
 
 const reducedMotion = () =>
   Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -28,6 +31,13 @@ const reducedMotion = () =>
 
 const music = new SeamlessMusic();
 music.volume = 0.52;
+
+function syncMusicUI() {
+  const audible = Boolean(music.playing && music.ctx && music.ctx.state === 'running');
+  musicCtl.classList.toggle('is-playing', audible);
+  musicToggle.setAttribute('aria-label', audible ? '暂停音乐' : '播放音乐');
+}
+music.onStateChange = syncMusicUI;
 
 let starting = false;
 
@@ -46,6 +56,7 @@ async function startMusic(fadeIn = 0.9) {
     console.warn('[music]', error);
   } finally {
     starting = false;
+    syncMusicUI();
   }
 }
 
@@ -53,7 +64,11 @@ async function startMusic(fadeIn = 0.9) {
 startMusic(1.2);
 
 // 大多数浏览器默认拦截无交互的自动播放：第一次点击、触摸、按键或滚动时立刻接上。
-const wakeMusic = () => startMusic(0.9);
+const wakeMusic = (event) => {
+  // 点音乐按钮时由按钮自己处理，避免同时触发两次切换。
+  if (event?.target?.closest?.('.music-ctl')) return;
+  startMusic(0.9);
+};
 window.addEventListener('pointerdown', wakeMusic, { passive: true, capture: true });
 window.addEventListener('touchstart', wakeMusic, { passive: true, capture: true });
 window.addEventListener('keydown', wakeMusic, { capture: true });
@@ -63,6 +78,24 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) startMusic(0.6);
 });
 window.addEventListener('pageshow', () => startMusic(0.6));
+
+musicToggle.addEventListener('click', async () => {
+  if (music.playing && music.ctx && music.ctx.state === 'running') {
+    music.pause();
+    syncMusicUI();
+    return;
+  }
+  await startMusic(music.hasStarted ? 0.25 : 0.9);
+});
+
+musicNext.addEventListener('click', async () => {
+  try {
+    await music.next({ fadeIn: 0.4 });
+  } catch (error) {
+    console.warn('[music]', error);
+  }
+  syncMusicUI();
+});
 
 /* -------------------------------------------------------------------------- */
 /* 飘落的灰白方块                                                              */
