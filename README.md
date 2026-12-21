@@ -11,7 +11,7 @@
   - `124.000s` 之后是前奏的渐弱重奏，循环时跳过。
   - 使用 Web Audio API 的 `loopStart = 4.0` / `loopEnd = 124.0` 采样级无缝回环。
   - 页面一打开就尝试自动播放；若被浏览器自动播放策略拦截，会在第一次点击 / 触摸 / 按键 / 滚动时立刻接上。
-  - 音频直接由原始音源压成 **36 kbps Opus**（`.ogg`，约 667 KB），Safari 等不认 Ogg Opus 的浏览器使用 48 kbps AAC 兜底（`.m4a`，约 754 KB）。
+  - 音频直接由原始音源压成 **24 kbps Opus**（`.ogg`，约 470 KB），Safari 等不认 Ogg Opus 的浏览器使用 36 kbps AAC 兜底（`.m4a`，约 572 KB）。
 
 ## 本地预览
 
@@ -33,5 +33,5 @@ public/
   js/app.js       按钮、祈祷对话框、发送动画
   js/music.js     Web Audio 无缝循环播放器
   audio/          4s 前奏 + 120s 循环主体（ogg + m4a）
-  fonts/          Smiley Sans Oblique（仅保留页面用到的字形，约 6 KB；输入框中的自定义祈祷文字会回退到系统字体）
+  fonts/          Smiley Sans Oblique（仅保留页面用到的字形，约 6 KB；输入框与自定义祈祷文字统一使用系统默认字体）
 ```

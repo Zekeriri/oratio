@@ -178,8 +178,10 @@ body {
 }
 
 .verse.is-prayer {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-size: clamp(1.35rem, 3.6vw, 2.6rem);
   line-height: 1.45;
+  letter-spacing: 0.02em;
   text-shadow:
     4px 4px 0 var(--lime),
     8px 8px 0 rgba(11, 12, 15, 0.1);
@@ -471,7 +473,7 @@ body {
   border-radius: 0;
   background: #15161b;
   color: var(--paper-hi);
-  font-family: inherit;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-size: 1.15rem;
   line-height: 1.6;
   letter-spacing: 0.03em;
