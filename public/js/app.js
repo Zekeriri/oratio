@@ -18,28 +18,46 @@ const reducedMotion = () =>
   Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* -------------------------------------------------------------------------- */
-/* 背景音乐：第一次触碰页面时开始，此后永久无缝循环                           */
+/* 背景音乐：能自动播放就直接播；被浏览器拦截时，第一次触碰立刻接上           */
 /* -------------------------------------------------------------------------- */
 
 const music = new SeamlessMusic();
 music.volume = 0.52;
 
-let musicKicked = false;
-function kickMusic() {
-  if (musicKicked) return;
-  musicKicked = true;
-  music
-    .prime()
-    .then(() => music.load())
-    .then(() => music.start({ fadeIn: 0.9 }))
-    .catch((error) => {
-      console.warn('[music]', error);
-      musicKicked = false; // 下次点击再试
-    });
+let starting = false;
+
+async function startMusic(fadeIn = 0.9) {
+  if (starting) return;
+  if (music.playing && (!music.ctx || music.ctx.state === 'running')) return;
+  starting = true;
+  try {
+    await music.prime();
+    if (!music.isReady) await music.load();
+    if (!music.playing) await music.start({ fadeIn });
+    if (music.ctx && music.ctx.state === 'suspended') {
+      music.ctx.resume().catch(() => { /* 等下一次手势 */ });
+    }
+  } catch (error) {
+    console.warn('[music]', error);
+  } finally {
+    starting = false;
+  }
 }
 
-window.addEventListener('pointerdown', kickMusic, { passive: true });
-window.addEventListener('keydown', kickMusic);
+// 页面一打开就尝试自动播放（已允许自动播放的浏览器会直接响）。
+startMusic(1.2);
+
+// 大多数浏览器默认拦截无交互的自动播放：第一次点击、触摸、按键或滚动时立刻接上。
+const wakeMusic = () => startMusic(0.9);
+window.addEventListener('pointerdown', wakeMusic, { passive: true, capture: true });
+window.addEventListener('touchstart', wakeMusic, { passive: true, capture: true });
+window.addEventListener('keydown', wakeMusic, { capture: true });
+window.addEventListener('wheel', wakeMusic, { passive: true, capture: true });
+window.addEventListener('scroll', wakeMusic, { passive: true, capture: true });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) startMusic(0.6);
+});
+window.addEventListener('pageshow', () => startMusic(0.6));
 
 /* -------------------------------------------------------------------------- */
 /* 飘落的灰白方块                                                              */

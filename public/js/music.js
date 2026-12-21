@@ -16,10 +16,21 @@ export const LOOP_SPEC = {
   sourceDuration: 124.0,
 };
 
-const AUDIO_SOURCES = [
-  'audio/entrance-dynamis.ogg',
-  'audio/entrance-dynamis.m4a',
-];
+function orderedSources() {
+  const ogg = 'audio/entrance-dynamis.ogg';
+  const m4a = 'audio/entrance-dynamis.m4a';
+  try {
+    const probe = document.createElement('audio');
+    const opusOk =
+      probe.canPlayType('audio/ogg; codecs="opus"') ||
+      probe.canPlayType('audio/ogg; codecs=opus');
+    // 老版本 Safari 不认 Ogg Opus：先取 m4a，省得白下载一次。
+    if (!opusOk && probe.canPlayType('audio/mp4')) return [m4a, ogg];
+  } catch { /* noop */ }
+  return [ogg, m4a];
+}
+
+const AUDIO_SOURCES = orderedSources();
 
 async function fetchArrayBuffer(url, onProgress) {
   const response = await fetch(url, { cache: 'force-cache' });
@@ -96,7 +107,7 @@ export class SeamlessMusic {
     });
   }
 
-  /** 必须在用户手势中同步调用：创建并唤醒 AudioContext。 */
+  /** 在用户手势中调用可唤醒 AudioContext；被自动播放策略拦截时不阻塞等待。 */
   async prime() {
     if (!this.ctx) {
       const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -105,7 +116,7 @@ export class SeamlessMusic {
       this._buildGraph();
     }
     if (this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch { /* 稍后 start() 会再试一次 */ }
+      this.ctx.resume().catch(() => { /* 等第一次用户手势再恢复 */ });
     }
     return this.ctx;
   }
@@ -192,14 +203,14 @@ export class SeamlessMusic {
   async start({ fadeIn = 0.7 } = {}) {
     if (!this.buffer) throw new Error('音乐尚未加载');
     await this.prime();
-    if (this.ctx.state === 'suspended') {
-      try { await this.ctx.resume(); } catch { /* ignore */ }
-    }
     if (this.playing) return;
     const offset = this.hasStarted ? this.pausedAt : 0;
     this._spawn(offset, fadeIn);
     this.playing = true;
     this.hasStarted = true;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => { /* 等第一次用户手势再恢复 */ });
+    }
     this._notify();
   }
 
